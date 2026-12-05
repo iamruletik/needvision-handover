@@ -10,9 +10,10 @@ const MOBILE_MEDIA = '(max-width: 991px)'
 
 export class FooterAnchorScroll extends Module {
 
-    constructor(smoothScroll) {
+    constructor(smoothScroll, footerJump) {
         super()
         this.smoothScroll = smoothScroll
+        this.footerJump = footerJump
     }
 
     setup() {
@@ -41,7 +42,8 @@ export class FooterAnchorScroll extends Module {
     scrollTo(hash) {
         let target = TOP_HASHES.includes(hash) ? 0 : this.findTarget(hash) ?? 0
         let lenis = this.smoothScroll?.lenis
-        if (lenis) lenis.scrollTo(target)
+        if (lenis && this.footerJump) this.footerJump.jump({ target })
+        else if (lenis) lenis.scrollTo(target)
         else window.scrollTo({ top: typeof target === 'number' ? target : target.getBoundingClientRect().top + window.scrollY, behavior: 'smooth' })
     }
 

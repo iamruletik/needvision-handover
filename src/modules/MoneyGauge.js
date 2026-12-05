@@ -74,12 +74,12 @@ export class MoneyGauge extends Module {
         this.pendingFill = null
     }
 
-    //Wobble ticks land on whole seconds — same moment the drum counter rolls
+    //Wobble ticks follow the drum counter.
     startIdle() {
         this.later(() => {
             this.idleTick()
-            this.every(() => this.idleTick(), 1000)
-        }, this.counter?.msUntilNextSecond() ?? 0)
+            this.every(() => this.idleTick(), this.counter?.tickIntervalMs ?? 1000)
+        }, this.counter?.msUntilNextTick() ?? 0)
     }
 
     idleTick() {

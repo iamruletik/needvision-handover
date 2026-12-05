@@ -55,7 +55,7 @@ export class LoopSlider extends Module {
         let originals = [...element.children]
         if (originals.length < 2) return null
 
-        let slider = { element, originals, slides: originals, offset: 0, activeIndex: 0, tween: null, isDraggingX: false, releaseVelocity: 0 }
+        let slider = { element, originals, slides: originals, offset: 0, tween: null, isDraggingX: false, releaseVelocity: 0 }
         this.measure(slider)
         this.cloneUntilCovered(slider)
         this.render(slider)
@@ -103,28 +103,34 @@ export class LoopSlider extends Module {
             dragMinimum: this.options.dragMinimum,
             lockAxis: true,
             onPress: () => {
-                slider.tween?.kill()
                 slider.isDraggingX = false
                 slider.releaseVelocity = 0
             },
             onDrag: (self) => {
                 if (self.axis !== 'x') return
+                if (!slider.isDraggingX) slider.tween?.kill()
                 slider.isDraggingX = true
                 slider.releaseVelocity = self.velocityX
                 slider.offset += self.deltaX
                 this.render(slider)
             },
-            //Also after a vertical scroll or a tap — a press may have stopped a settle halfway
-            onRelease: () => this.settle(slider, slider.isDraggingX ? slider.releaseVelocity : 0),
+            onRelease: () => {
+                if (!slider.isDraggingX) return
+                slider.isDraggingX = false
+                this.settle(slider, slider.releaseVelocity)
+            },
         }))
     }
 
-    //Lazy images and rotation change sizes — re-measure, land back on the active slide
+    //Resize preserves the current position in the loop.
     bindResize(slider) {
         let resizeObserver = this.observe(new ResizeObserver(() => {
-            slider.tween?.kill()
+            let previousPeriod = slider.period
             this.measure(slider)
-            slider.offset = -slider.positions[slider.activeIndex]
+            if (slider.period !== previousPeriod && previousPeriod > 0 && slider.period > 0) {
+                slider.tween?.kill()
+                slider.offset *= slider.period / previousPeriod
+            }
             this.render(slider)
         }))
         resizeObserver.observe(slider.element)
@@ -133,12 +139,12 @@ export class LoopSlider extends Module {
 
     //Closest resting offset to target: some slide's left edge on the row's start, any loop turn
     nearestAnchor(slider, target) {
-        let best = { index: 0, offset: target, distance: Infinity }
-        slider.positions.forEach((position, index) => {
+        let best = { offset: target, distance: Infinity }
+        slider.positions.forEach((position) => {
             let turns = Math.round((target + position) / slider.period)
             let offset = -position + turns * slider.period
             let distance = Math.abs(offset - target)
-            if (distance < best.distance) best = { index, offset, distance }
+            if (distance < best.distance) best = { offset, distance }
         })
         return best
     }
@@ -157,7 +163,6 @@ export class LoopSlider extends Module {
 
     settle(slider, velocity = 0) {
         let anchor = this.nearestAnchor(slider, slider.offset + velocity * this.options.velocityProjection)
-        slider.activeIndex = anchor.index
         slider.tween?.kill()
         slider.tween = gsap.to(slider, {
             offset: anchor.offset,

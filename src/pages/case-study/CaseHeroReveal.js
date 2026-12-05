@@ -5,7 +5,7 @@ import { SplitBlurReveal } from '../../modules/SplitBlurReveal'
 //Case hero intro — hidden on mount, played by reveal():
 //  texts  — title, then sub: SplitBlurReveal, TEXT_CASCADE apart
 //  pieces — logo, year chip (is-outline), "all cases" chip (is-white): fade in rising from
-//           below, one after another
+//           below, with the white chip starting alongside the first piece
 //Two users:
 //  the page (case study page script) — root defaults to the hero in the Barba container; plays
 //    when the screen is revealed. reveal({ isInstant: true }) = everything in place, no animation
@@ -16,7 +16,8 @@ import { SplitBlurReveal } from '../../modules/SplitBlurReveal'
 
 const HERO_SELECTOR = '[data-barba="container"] .casepage_hero'
 const TEXT_SELECTORS = ['.casepage_hero-title', '.casepage_hero-sub']
-const PIECE_SELECTORS = ['.casepage_hero-logo', '.casepage_chip.is-outline', '.casepage_chip.is-white']
+const WHITE_CHIP_SELECTOR = '.casepage_chip.is-white'
+const PIECE_SELECTORS = ['.casepage_hero-logo', '.casepage_chip.is-outline', WHITE_CHIP_SELECTOR]
 const SCROLL_HINT_SELECTOR = '.page_hero-scroll'
 
 //Texts
@@ -99,7 +100,7 @@ export class CaseHeroReveal extends Module {
                 autoAlpha: 1,
                 y: 0,
                 duration: PIECE_DURATION,
-                stagger: PIECE_STAGGER,
+                stagger: (index, piece) => piece.matches(WHITE_CHIP_SELECTOR) ? 0 : index * PIECE_STAGGER,
                 ease: PIECE_EASE,
                 delay: PIECES_DELAY,
                 onComplete: () => {

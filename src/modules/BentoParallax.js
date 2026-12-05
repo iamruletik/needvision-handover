@@ -19,13 +19,15 @@ import { Module } from '../core/Module'
 const CONFIG = {
     //Phase proportions in timeline units (fractions of one scroll distance, not seconds)
     enterDuration: 14,
-    holdDuration: 5,
-    exitDuration: 25,
+    holdDuration: 2,
+    exitDuration: 28,
 
-    //Timeline ends once the next section fully covers the cards — they're still moving (exit
-    //accelerates) when hidden, never seen stopping
+    //Exit lands as the next section reaches the viewport midpoint.
     endTrigger: '.section-logo',
-    end: 'top top',
+    end: 'top center',
+    exitTailEnd: 'top top',
+    exitTailYPercent: -100,
+    desktopScrub: 0.5,
 
     exitY: '-83.33vw',
     //Every exit distance (exitY or data-end-y) × this — same scroll,
@@ -85,7 +87,7 @@ export class BentoParallax extends Module {
                 //No next section: the old end, sticky's bottom past the viewport top
                 endTrigger: endTrigger ?? this.stickySection,
                 end: endTrigger ? CONFIG.end : 'bottom top',
-                scrub: 0.5,
+                scrub: CONFIG.desktopScrub,
                 invalidateOnRefresh: false,
             },
         }))
@@ -99,6 +101,7 @@ export class BentoParallax extends Module {
         this.buildEnterPhase(scatterHold)
         this.timeline.to({}, { duration: CONFIG.holdDuration }, this.holdStart)
         this.buildExitPhase()
+        if (endTrigger) this.buildExitTail(endTrigger)
     }
 
     //Phase 1 — Scattered Entry
@@ -163,6 +166,19 @@ export class BentoParallax extends Module {
                 this.exitStart + exitDelay
             )
         })
+    }
+
+    buildExitTail(trigger) {
+        this.animate(gsap.fromTo(this.cards, { yPercent: 0 }, {
+            yPercent: CONFIG.exitTailYPercent,
+            ease: 'none',
+            scrollTrigger: {
+                trigger,
+                start: CONFIG.end,
+                end: CONFIG.exitTailEnd,
+                scrub: CONFIG.desktopScrub,
+            },
+        }))
     }
 
     //Mobile — One Scrub Per Card

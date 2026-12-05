@@ -261,9 +261,12 @@
 /* Scroll Arrow — ScrollArrow.js wraps the svg + a clone (one height above) in a track,
    CSS drops the track one height and holds; at loop restart the clone sits exactly
    where the original was, so the reset is invisible */
-.arrow-scroll-icon-mask {
+:is(.arrow-scroll-icon-mask, .hero-scroll-arrow__track) {
     --arrow-scroll-duration: 1.8s;
     --arrow-scroll-ease: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.arrow-scroll-icon-mask {
     --arrow-scroll-gap: 50%;
     /* empty space between arrow and clone, % of arrow height */
     overflow: hidden;
@@ -299,7 +302,7 @@
 
     55%,
     100% {
-        transform: translateY(calc(100% + var(--arrow-scroll-gap)));
+        transform: translateY(var(--hero-scroll-roll, calc(100% + var(--arrow-scroll-gap))));
     }
 }
 
@@ -428,23 +431,17 @@
 }
 
 
-/* Hero Scroll Arrow — CaseHeroScroll.js clips the case hero hint's arrow to its circle and puts
-   it in a track with a copy one circle-height above (--hero-scroll-roll, svg units = px).
-   Hovering the hint drops the track: arrow out the bottom, copy lands in its place */
+/* Case Hero Scroll Arrow */
 .page_hero-scroll {
     cursor: pointer;
 }
 .hero-scroll-arrow__track {
-    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); /* expo.out — same as the other arrow drums */
+    animation: arrow-scroll-drop var(--arrow-scroll-duration) infinite;
 }
-@media (hover: hover) {
-    .page_hero-scroll:hover .hero-scroll-arrow__track {
-        transform: translateY(var(--hero-scroll-roll, 0px));
-    }
-}
+
 @media (prefers-reduced-motion: reduce) {
     .hero-scroll-arrow__track {
-        transition: none;
+        animation: none;
     }
 }
 
@@ -535,8 +532,10 @@
 
 /* Header Counter — iOS Safari auto-links digit runs as phone numbers (blue); keep the header's color */
 .header-counter-wrapper a,
-.header-counter-wrapper a[x-apple-data-detectors] {
+.header-counter-wrapper a[x-apple-data-detectors],
+:is(.money-counter-large-number-mask, .money-counter-small-number) a {
     color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
     text-decoration: none !important;
     font: inherit !important;
 }
@@ -646,6 +645,9 @@
    during a compact / spread. Both ID-level so the color-only rule above can't drop the padding */
 #header-menu-link .menu-lines-layout {
     transition: padding 0.4s cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
+}
+#header-menu-link .menu-lines-layout .menu-line-divider {
+    transform-origin: center;
 }
 .is-header-transitioning #header-menu-link .menu-lines-layout {
     transition:
@@ -802,6 +804,25 @@ html.is-footer-under-header .money-counter-small-number {
     color: #792B17;
 }
 
+:is(html:has([data-barba-namespace="contacts"], [data-barba-namespace="404"]), html.is-footer-under-header)
+    .header-menu-container .gauge-notches {
+    color: var(--main-colours--black, #000);
+}
+
+:is(html:has([data-barba-namespace="contacts"], [data-barba-namespace="404"]), html.is-footer-under-header)
+    .header-menu-container .gauge-notches :is(path, line, rect, polygon):not([fill="none"]),
+:is(html:has([data-barba-namespace="contacts"], [data-barba-namespace="404"]), html.is-footer-under-header)
+    .header-menu-container .gauge-notches:is(path, rect, polygon):not([fill="none"]) {
+    fill: currentColor;
+}
+
+:is(html:has([data-barba-namespace="contacts"], [data-barba-namespace="404"]), html.is-footer-under-header)
+    .header-menu-container .gauge-notches :is([stroke]:not([stroke="none"]), line),
+:is(html:has([data-barba-namespace="contacts"], [data-barba-namespace="404"]), html.is-footer-under-header)
+    .header-menu-container .gauge-notches[stroke]:not([stroke="none"]) {
+    stroke: currentColor;
+}
+
 /* Floating CTA colors — always orange with black, on every page and section. Inside the floating
    button the header variables are pinned, so the shared call-to-action component stays as is in
    Webflow (the menu's copy keeps following the header). The morph stand-in (FooterCtaMorph.js,
@@ -895,9 +916,64 @@ html:has([data-barba-namespace="company"]) .footer-video { display: none; }
 }
 
 /* Contact Form — textarea locked to its Webflow height */
+.w-input:focus {
+    border-color: #FF6038;
+}
+
 .contacts-form-input-field.area,
 textarea#field {
     resize: none;
+}
+
+.contact-textarea-scrollbar {
+    --contact-scrollbar-width: 0.375rem;
+    position: relative;
+    display: flow-root;
+    min-width: 0;
+}
+
+.contact-textarea-scrollbar textarea {
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-right: var(--contact-scrollbar-width);
+}
+
+.contact-textarea-scrollbar textarea::-webkit-scrollbar {
+    display: none;
+}
+
+.contact-textarea-scrollbar__track {
+    position: absolute;
+    right: 0;
+    width: var(--contact-scrollbar-width);
+    background: #000;
+    touch-action: none;
+}
+
+.contact-textarea-scrollbar__thumb {
+    background: #fff;
+}
+
+.contact-textarea-scrollbar__preview {
+    position: absolute;
+    display: none;
+    overflow: hidden;
+    white-space: pre-wrap;
+    pointer-events: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--contact-textarea-preview-rows);
+}
+
+.contact-textarea-scrollbar.has-overflow-preview textarea {
+    -webkit-text-fill-color: transparent;
+}
+
+.contact-textarea-scrollbar.has-overflow-preview .contact-textarea-scrollbar__preview {
+    display: -webkit-box;
 }
 
 /* Contact Form — Webflow's success / error boxes as plain black text, no colored panels */
@@ -911,6 +987,87 @@ textarea#field {
     background-color: transparent;
     color: var(--main-colours--black);
     text-align: left;
+}
+
+.contact-submit-status-anchor {
+    position: relative;
+}
+
+.footer_form-marquee-btn:has(> .contact-submit-status) .footer-marquee_track {
+    visibility: hidden;
+}
+
+.footer_form-marquee-btn:has(> .contact-submit-status[data-phase]) {
+    border-color: transparent;
+}
+
+.footer_form-marquee-btn:has(> .contact-submit-status[data-phase]) .contacts-submit-button {
+    border-color: transparent;
+}
+
+.footer_form-marquee-btn:has(> .contact-submit-status[data-phase="sent"]) {
+    background-color: #FEE098;
+    border-color: #FEE098;
+}
+
+.contact-submit-status {
+    --contact-submit-progress: 0;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    font: normal 500 0.75rem / 115% "JetBrains Mono", monospace;
+    letter-spacing: -0.6px;
+    text-transform: uppercase;
+}
+
+.contact-submit-status[data-phase] {
+    background: var(--main-colours--orange, #FF6038);
+    color: #000;
+}
+
+.contact-submit-status[data-phase]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #FEE098;
+    transform-origin: left;
+    transform: scaleX(var(--contact-submit-progress));
+}
+
+.contact-submit-status[data-phase="sent"]::before {
+    transform: scaleX(1);
+}
+
+.contact-submit-status[data-phase="resetting"]::before {
+    transform-origin: right;
+}
+
+.contact-submit-status[data-phase="resetting"] {
+    background: transparent;
+    color: inherit;
+}
+
+.contact-submit-status__mask {
+    position: relative;
+    width: 100%;
+    height: 1.15em;
+    overflow: hidden;
+}
+
+.contact-submit-status__line {
+    position: absolute;
+    inset: 0;
+}
+
+.contact-submit-status__marquee {
+    display: flex;
+    width: max-content;
+    white-space: pre;
 }
 
 /* Contact Form — fields keep only the bottom border */
@@ -956,35 +1113,38 @@ textarea#field {
 }
 
 /* Company Card Alignment */
-.companypage_cards-card-grid {
-    width: 100%;
-}
+@media (max-width: 991px) {
+    .companypage_cards-card-grid {
+        width: 100%;
+    }
 
-.companypage_cards-card-grid > .card-grid-item:is(:nth-child(1), :nth-child(4)) {
-    justify-self: end;
-    margin-right: 1rem;
-}
+    .companypage_cards-card-grid > .card-grid-item {
+        width: 70vw;
+        max-width: none;
+    }
 
-.companypage_cards-card-grid > .card-grid-item:nth-child(2) {
-    justify-self: start;
-    margin-left: 1rem;
-}
+    .companypage_cards-card-grid > .card-grid-item:is(:nth-child(1), :nth-child(4)) {
+        justify-self: end;
+        margin-right: 1rem;
+    }
 
-.companypage_cards-card-grid > .card-grid-item:nth-child(3) {
-    justify-self: center;
-    margin-left: 0;
-}
+    .companypage_cards-card-grid > .card-grid-item:nth-child(2) {
+        justify-self: start;
+        margin-left: 1rem;
+    }
 
-@media (min-width: 992px) {
+    .companypage_cards-card-grid > .card-grid-item:nth-child(3) {
+        justify-self: center;
+        margin-left: 0;
+    }
+
     .companypage_cards-card-grid > .card-grid-item:nth-child(1) {
         grid-area: 1 / 2;
-        width: 100%;
         margin-top: 14rem;
     }
 
     .companypage_cards-card-grid > .card-grid-item:nth-child(2) {
         grid-area: 1 / 1;
-        width: 100%;
     }
 
     .companypage_cards-card-grid > .card-grid-item:nth-child(3) {
@@ -997,7 +1157,6 @@ textarea#field {
         grid-area: 2 / 2;
         align-self: center;
         margin-top: -10rem;
-        width: 100%;
     }
 }
 
@@ -1226,10 +1385,10 @@ textarea#field {
 /* Cases background shade above the crossfading images. */
 :root {
     --image-shade-gradient: linear-gradient(to bottom,
-            rgba(4, 1, 1, 0.55) 0%,
-            rgba(4, 1, 1, 0) 35%,
+            rgba(4, 1, 1, 0.75) 0%,
+            rgba(4, 1, 1, 0.3) 35%,
             rgba(4, 1, 1, 0) 70%,
-            rgba(4, 1, 1, 0.2) 100%);
+            rgba(4, 1, 1, 0.8) 100%);
 }
 /* Keep the shade inside the background layer and the header above the click zone. */
 .section-cases .case_bg-images {
@@ -1262,6 +1421,11 @@ textarea#field {
     transition-property: color, background-color, border-color;
 }
 
+
+.case-mouse-click,
+.case-mouse-click svg {
+    overflow: visible;
+}
 
 /* Cases Slider — pointer cursor on card content, drag-zone parent has grab */
 .case_card-content,

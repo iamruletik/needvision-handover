@@ -57,6 +57,7 @@ const PINNED_COMPACT_MEDIA = '(max-width: 991px)'
 //Fired on document when the menu opens / closes — anything in the menu can react
 export const MENU_OPEN_EVENT = 'header-menu-open'
 export const MENU_CLOSE_EVENT = 'header-menu-close'
+export const MENU_CLOSED_EVENT = 'header-menu-closed'
 
 //Links Flip
 const LINKS_DURATION = 0.9
@@ -376,9 +377,7 @@ export class HeaderCompact extends Module {
         if (this.isMenuLocked) this.releaseMenuLock()
     }
 
-    //Lines meet in the middle of the layout and rotate into ×. Distance is computed for the
-    //pinned base padding: the layout's height is fixed, so its content area (where the lines
-    //sit, space-between) is clientHeight minus the padding — whatever the hover is doing now.
+    //Measure each line from its pinned position to the center of the layout.
     setMenuIcon(isOpen) {
         let layout = this.menuLink.querySelector(MENU_LINES_LAYOUT_SELECTOR)
         let lines = [...this.menuLink.querySelectorAll(MENU_LINE_SELECTOR)]
@@ -390,13 +389,16 @@ export class HeaderCompact extends Module {
         let timeline = gsap.timeline({ defaults: { duration: MENU_ICON_DURATION, ease: MENU_ICON_EASE } })
 
         if (isOpen) {
-            let contentHeight = layout.clientHeight - MENU_ICON_BASE_PADDING_TOP - MENU_ICON_BASE_PADDING_BOTTOM
-            let halfDistance = (contentHeight - lines[0].offsetHeight) / 2
+            let topLine = lines[0]
+            let bottomLine = lines[lines.length - 1]
+            let layoutCenter = layout.clientHeight / 2
+            let topLineOffset = layoutCenter - MENU_ICON_BASE_PADDING_TOP - topLine.offsetHeight / 2
+            let bottomLineOffset = MENU_ICON_BASE_PADDING_BOTTOM + bottomLine.offsetHeight / 2 - layoutCenter
 
             timeline
                 .to(layout, { paddingTop: MENU_ICON_BASE_PADDING_TOP, paddingBottom: MENU_ICON_BASE_PADDING_BOTTOM }, 0)
-                .to(lines[0], { y: halfDistance, rotation: MENU_ICON_ROTATION }, 0)
-                .to(lines[lines.length - 1], { y: -halfDistance, rotation: -MENU_ICON_ROTATION }, 0)
+                .to(topLine, { y: topLineOffset, rotation: MENU_ICON_ROTATION }, 0)
+                .to(bottomLine, { y: bottomLineOffset, rotation: -MENU_ICON_ROTATION }, 0)
         } else {
             timeline
                 .to(lines, { y: 0, rotation: 0 }, 0)
@@ -443,6 +445,7 @@ export class HeaderCompact extends Module {
     }
 
     releaseMenuLock() {
+        document.dispatchEvent(new Event(MENU_CLOSED_EVENT))
         this.isMenuLocked = false
         this.unlockMenuScroll()
         let isCompact = this.shouldBeCompact()

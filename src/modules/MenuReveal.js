@@ -2,8 +2,8 @@ import { gsap } from '../core/gsap'
 import { Module } from '../core/Module'
 import { styleLineMasks } from './lineMasks'
 
-//Header menu open / close. One timeline: open() plays it, close() reverses it from wherever
-//it is — a click mid-animation just turns it around. snapClosed() jumps straight to shut
+//Header menu open / close. The close retracts the panel through its clip path.
+//A click mid-close reverses the exit before continuing the entrance. snapClosed() jumps straight to shut
 //(page change under the eye transition). HeaderCompact owns this and decides when.
 //  .header-menu-content-container — drops open through a clip-path (bottom edge moves down,
 //      rounded corners ride with it, nothing stretches). The CTA at the bottom is uncovered
@@ -32,6 +32,10 @@ const NUMBER_MASK_CLASS = 'money-counter-large-number-mask'
 //Container Drop
 const CONTAINER_DURATION = 1
 const CONTAINER_EASE = 'power3.out'
+const CLOSE_DURATION = 0.5
+const CLOSE_CLIP_DURATION = 0.7
+const CLOSE_EASE = 'power2.inOut'
+const CLOSE_CLIP_EASE = 'expo.out'
 
 //Link Text — drops from above. Offset must clear the mask bleed: 0.9 line-height + 0.2em bleed
 const LINK_AT = 0.15
@@ -71,6 +75,7 @@ export class MenuReveal extends Module {
         this.pendingPlay = null
         this.onClosed = null
         this.masks = []
+        this.panelClip = { bottomPercent: 100 }
 
         this.backdrop = document.createElement('div')
         this.backdrop.className = 'header-menu-backdrop'
@@ -89,8 +94,12 @@ export class MenuReveal extends Module {
 
         this.pendingPlay?.kill()
         this.onClosed = null
-        this.timeline.eventCallback('onReverseComplete', null)
         this.container.style.visibility = 'visible'
+        if (this.closeTimeline?.time() > 0) {
+            this.closeTimeline.reverse()
+            return
+        }
+        this.clearCloseTimeline()
 
         if (delay > 0 && this.timeline.progress() === 0) {
             this.pendingPlay = gsap.delayedCall(delay, () => this.timeline.play())
@@ -110,8 +119,27 @@ export class MenuReveal extends Module {
             return
         }
 
-        this.timeline.eventCallback('onReverseComplete', () => this.onFullyClosed())
-        this.timeline.reverse()
+        if (this.closeTimeline) {
+            this.closeTimeline.play()
+            return
+        }
+
+        this.timeline.pause()
+        this.closeTimeline = gsap.timeline({
+            defaults: { duration: CLOSE_DURATION, ease: CLOSE_EASE },
+            onComplete: () => this.snapClosed(),
+            onReverseComplete: () => {
+                this.clearCloseTimeline()
+                this.timeline.play()
+            },
+        })
+        this.closeTimeline.to(this.panelClip, {
+            bottomPercent: 100,
+            ease: CLOSE_CLIP_EASE,
+            duration: CLOSE_CLIP_DURATION,
+            onUpdate: () => this.renderPanelClip(),
+        }, 0)
+        this.closeTimeline.to(this.backdrop, { opacity: 0 }, 0)
     }
 
     //Straight to shut, no animation — for when the screen is covered (page change).
@@ -119,19 +147,27 @@ export class MenuReveal extends Module {
     snapClosed() {
         if (!this.container) return
         this.pendingPlay?.kill()
-        this.timeline?.eventCallback('onReverseComplete', null)
+        this.container.style.visibility = 'hidden'
+        this.clearCloseTimeline()
         this.timeline?.pause(0)
         this.onFullyClosed()
     }
 
     //Helpers
 
+    clearCloseTimeline() {
+        this.closeTimeline?.revert()
+        this.closeTimeline = null
+        if (this.panelClip) this.renderPanelClip()
+    }
+
     applyClosedState() {
+        this.panelClip.bottomPercent = 100
         gsap.set(this.container, { clipPath: this.clipPath(100), visibility: 'hidden' })
     }
 
     onFullyClosed() {
-        this.container.style.visibility = 'hidden'
+        this.applyClosedState()
         let onClosed = this.onClosed
         this.onClosed = null
         onClosed?.()
@@ -142,6 +178,10 @@ export class MenuReveal extends Module {
     clipPath(bottomPercent) {
         let radius = this.bottomRadius ?? (this.bottomRadius = getComputedStyle(this.container).borderBottomLeftRadius || '0px')
         return `inset(0% 0% ${bottomPercent}% 0% round 0px 0px ${radius} ${radius})`
+    }
+
+    renderPanelClip() {
+        this.container.style.clipPath = this.clipPath(this.panelClip.bottomPercent)
     }
 
     wrapInMask(element, className) {
@@ -199,9 +239,9 @@ export class MenuReveal extends Module {
         this.timeline = gsap.timeline({ paused: true })
         this.timeline.to(this.backdrop, { opacity: 1, duration: CONTAINER_DURATION, ease: CONTAINER_EASE }, 0)
 
-        this.timeline.fromTo(this.container,
-            { clipPath: this.clipPath(100) },
-            { clipPath: this.clipPath(0), duration: CONTAINER_DURATION, ease: CONTAINER_EASE },
+        this.timeline.fromTo(this.panelClip,
+            { bottomPercent: 100 },
+            { bottomPercent: 0, duration: CONTAINER_DURATION, ease: CONTAINER_EASE, onUpdate: () => this.renderPanelClip() },
             0
         )
 
@@ -249,6 +289,7 @@ export class MenuReveal extends Module {
     destroy() {
         this.onClosed = null
         this.pendingPlay?.kill()
+        this.clearCloseTimeline()
         this.timeline?.kill()
         this.timeline = null
         super.destroy()

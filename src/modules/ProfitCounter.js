@@ -54,11 +54,10 @@ export class ProfitCounter extends Module {
 
         this.build(this.formatValue(this.nextValue()))
 
-        //Tick on whole-second boundaries, then every second
         this.later(() => {
             this.tick()
-            this.every(() => this.tick(), 1000)
-        }, this.counter.msUntilNextSecond())
+            this.every(() => this.tick(), this.counter.tickIntervalMs)
+        }, this.counter.msUntilNextTick())
     }
 
     //Helpers

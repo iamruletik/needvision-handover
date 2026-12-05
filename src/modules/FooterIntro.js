@@ -1,6 +1,7 @@
 import { gsap, ScrollTrigger } from '../core/gsap'
 import { Module } from '../core/Module'
 import { SplitBlurReveal } from './SplitBlurReveal'
+import { ContactFormCenter } from './ContactFormCenter'
 
 //Footer intro — one choreographed timeline, plays once when the footer comes into view
 //(and the page is revealed):
@@ -132,6 +133,7 @@ export class FooterIntro extends Module {
         this.hasMissionPlayed = false
         this.hasMissionTrigger = false
 
+        this.formCenter = new ContactFormCenter(this.formWrap, this.footer.querySelector('.footer_huge-text-wrap')).mount()
         this.setHiddenStates()
         this.createTrigger(FIXED_REVEAL_FRACTION, FLOW_TRIGGER_START, () => {
             this.isInView = true
@@ -329,7 +331,9 @@ export class FooterIntro extends Module {
         if (!this.formCard) return
         let spacer = this.footer.querySelector(OVERLAY_TRIGGER_SELECTOR)
         if (!spacer) {
-            gsap.set([this.formCard, this.formWrap, this.formPart, ...this.formFields].filter(Boolean), { clearProps: 'clipPath,transform,opacity,visibility' })
+            gsap.set([this.formCard, this.formWrap, this.formPart, ...this.formFields].filter(Boolean), { clearProps: 'clipPath,opacity,visibility' })
+            gsap.set(this.formWrap, { y: 0 })
+            if (this.formPart) gsap.set(this.formPart, { clearProps: 'transform' })
             return
         }
 
@@ -384,6 +388,7 @@ export class FooterIntro extends Module {
 
     destroy() {
         super.destroy()
+        this.formCenter?.destroy()
         if (!this.footer || !this.timeUnits) return
 
         this.footerContainer?.classList.remove(EDGE_CLIPPED_CLASS)

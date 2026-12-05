@@ -42,10 +42,11 @@ export class CompanyPage extends Module {
                 '.companypage_step-content .companypage_content-text-headline, ' +
                 '.companypage_step-content .companypage_content-text-overview'
             ),
-            new SplitBlurReveal('.companypage_cards-headline > div', {
+            new SplitBlurReveal('.companypage_cards-headline > div:not(.cards-headline-svg)', {
                 trigger: '.companypage_cards-wrapper',
                 start: 'top center',
             }),
+            new BlurFadeReveal('.cards-headline-svg', { blurStartPx: 0 }),
             new BlurFadeReveal('.companypage_hero-svg'),
             new CompanyTabs(),
             new StepsYearCounter(),

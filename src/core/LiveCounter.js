@@ -18,6 +18,9 @@ const DEFAULT_START_DATE = Date.UTC(2026, 9, 8, 11, 0, 0) //2026-10-08 11:00 UTC
 const AVERAGE_INCREMENT = 50
 const WOBBLE_RANGE = 49 //wobble 0..48 → per-second increment 2..98
 const SEED_MULTIPLIER = 0x9e3779b9 //spreads small seeds (1, 2, …) across the hash input
+const SECOND_MS = 1000
+const MENU_TICK_INTERVAL_MS = 2 * SECOND_MS
+const MENU_SLOWDOWN_DATE = Date.UTC(2026, 11, 3, 15, 11)
 
 //Server Clock — one sync for every counter
 
@@ -46,10 +49,6 @@ class ServerClock {
         return Date.now() + this.offsetMs
     }
 
-    //Milliseconds until the next whole second — lets tickers update on the boundary
-    msUntilNextSecond() {
-        return 1000 - (this.now() % 1000)
-    }
 }
 
 export const serverClock = new ServerClock()
@@ -58,14 +57,18 @@ export const serverClock = new ServerClock()
 
 export class LiveCounter {
 
-    constructor({ startAmount, startDate = DEFAULT_START_DATE, seed = 0 }) {
+    constructor({ startAmount, startDate = DEFAULT_START_DATE, seed = 0, tickIntervalMs = SECOND_MS, slowdownDate = startDate }) {
         this.startAmount = startAmount
         this.startDate = startDate
         this.seed = seed
+        this.tickIntervalMs = tickIntervalMs
+        this.slowdownDate = slowdownDate
     }
 
     secondsAt(timeMs) {
-        return Math.max(0, Math.floor((timeMs - this.startDate) / 1000))
+        let earlierSeconds = Math.floor((Math.min(timeMs, this.slowdownDate) - this.startDate) / SECOND_MS)
+        let laterTicks = Math.floor(Math.max(0, timeMs - this.slowdownDate) / this.tickIntervalMs)
+        return Math.max(0, earlierSeconds + laterTicks)
     }
 
     valueAt(timeMs) {
@@ -84,8 +87,13 @@ export class LiveCounter {
         return AVERAGE_INCREMENT + this.wobble(seconds) - this.wobble(seconds - 1)
     }
 
-    msUntilNextSecond() {
-        return serverClock.msUntilNextSecond()
+    msUntilNextTick() {
+        let now = serverClock.now()
+        let isSlowed = now >= this.slowdownDate
+        let interval = isSlowed ? this.tickIntervalMs : SECOND_MS
+        let origin = isSlowed ? this.slowdownDate : this.startDate
+        let elapsed = ((now - origin) % interval + interval) % interval
+        return interval - elapsed
     }
 
     //Integer hash (lowbias32) → 0..WOBBLE_RANGE-1; same input + seed, same output, every device
@@ -123,5 +131,6 @@ export function findNumberTextNode(element) {
 
 //Site counters — one instance each, every display of the same number reads the same one
 export const liveProfit = new LiveCounter({ startAmount: 400_000_000 })
-export const liveMenuLargeCounter = new LiveCounter({ startAmount: 900_000_000, seed: 1 })
-export const liveMenuSmallCounter = new LiveCounter({ startAmount: 1_000_000_000, seed: 2 })
+const MENU_TIMING = { tickIntervalMs: MENU_TICK_INTERVAL_MS, slowdownDate: MENU_SLOWDOWN_DATE }
+export const liveMenuLargeCounter = new LiveCounter({ startAmount: 900_000_000, seed: 1, ...MENU_TIMING })
+export const liveMenuSmallCounter = new LiveCounter({ startAmount: 1_000_000_000, seed: 2, ...MENU_TIMING })

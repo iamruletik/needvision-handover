@@ -34,6 +34,8 @@ import { ScenePrefetch } from './modules/ScenePrefetch'
 import { ScrollArrow } from './modules/ScrollArrow'
 import { HeroScrollReveal } from './modules/HeroScrollReveal'
 import { FooterIntro } from './modules/FooterIntro'
+import { ContactTextareaScrollbar } from './modules/ContactTextareaScrollbar'
+import { ContactFormSuccess } from './modules/ContactFormSuccess'
 import { FooterLight } from './modules/FooterLight'
 import { FooterHeaderColor } from './modules/FooterHeaderColor'
 import { ArrowDownloadIcon } from './modules/ArrowDownloadIcon'
@@ -50,6 +52,7 @@ import { CaseStudyPage } from './pages/case-study'
 import { NextCaseSwap } from './pages/case-study/NextCaseSwap'
 import { CompanyPage } from './pages/company'
 import { ContactsPage } from './pages/contacts'
+import { FooterDescriptionAlignment } from './modules/FooterDescriptionAlignment'
 import { PrivacyPage } from './pages/privacy'
 import { NotFoundPage } from './pages/not-found'
 
@@ -66,7 +69,7 @@ const casesLinkArrow = new IconRoll('#header-cases-link .arrow-line', 'header-ar
 const logoArc = new LogoArc().mount() //arc above the logo dot, leans toward the mouse
 const headerReveal = new HeaderReveal(headerCompact).mount() //header intro, first reveal only — after HeaderCompact strips the mirrors
 new LayoutRefresh().mount() //lazy images grow the page after a refresh — re-measures the triggers
-new FloatingCtaFooterJump(smoothScroll, eyeTransition, headerCompact).mount() //floating CTA → footer behind an eye blink
+const footerJump = new FloatingCtaFooterJump(smoothScroll, eyeTransition, headerCompact).mount()
 
 //Page Modules — destroyed and rebuilt on every Barba transition.
 //Each receives smoothScroll (most ignore it); each skips silently when its elements are missing.
@@ -91,6 +94,8 @@ const PAGE_MODULE_CLASSES = [
     ScenePrefetch,
     ScrollArrow,
     HeroScrollReveal,
+    ContactTextareaScrollbar,
+    ContactFormSuccess,
     FooterIntro, //after Clock — Clock writes the time text it masks
     FooterLight,
     FooterHeaderColor,
@@ -100,7 +105,6 @@ const PAGE_MODULE_CLASSES = [
     FooterCtaMorph, //after FooterIntro + FloatingButtonReveal — follows the form's rise, morphs the floating pill
     SectionMarkerReveal,
     ButtonArrowRoll,
-    FooterAnchorScroll,
 ]
 
 //Page modules left out on specific namespaces
@@ -134,6 +138,7 @@ function mountPageModules(namespace = currentNamespace()) {
     activeModules = PAGE_MODULE_CLASSES
         .filter((ModuleClass) => !skippedModules.includes(ModuleClass))
         .map((ModuleClass) => new ModuleClass(smoothScroll).mount())
+    activeModules.push(new FooterAnchorScroll(smoothScroll, footerJump).mount())
 
     let PageClass = PAGE_CLASSES_BY_NAMESPACE[namespace]
     if (!PageClass) console.warn(`[main] no page script for namespace "${namespace}"`)
@@ -311,6 +316,7 @@ barba.hooks.after(() => {
 //First Load
 
 setSiteRevealed(false) //before the scene loads — it waits for the preloader to fade
+document.addEventListener('DOMContentLoaded', () => new FooterDescriptionAlignment(preloader.revealed).mount(), { once: true })
 mountPageModules()
 preloader.revealed.then(revealPageModules)
 

@@ -30,11 +30,10 @@ export class LiveTextCounter extends Module {
         this.lastValue = 0
         this.render()
 
-        //Tick on whole-second boundaries, then every second
         this.later(() => {
             this.render()
-            this.every(() => this.render(), 1000)
-        }, this.counter.msUntilNextSecond())
+            this.every(() => this.render(), this.counter.tickIntervalMs)
+        }, this.counter.msUntilNextTick())
     }
 
     render() {

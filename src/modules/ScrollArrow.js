@@ -7,11 +7,14 @@ import { Module } from '../core/Module'
 const MASK_SELECTOR = '.arrow-scroll-icon-mask'
 const TRACK_CLASS = 'arrow-scroll-track'
 const CLONE_CLASS = 'arrow-scroll-clone'
+const CASES_ICON_SELECTOR = '.cases-sidebar_scroll-tip img.cases-sidebar_scroll-icon'
+const CASES_ICON_COLOR = '#8F8E84'
 
 export class ScrollArrow extends Module {
 
     setup() {
         this.tracks = []
+        this.casesIcons = [...document.querySelectorAll(CASES_ICON_SELECTOR)].map((image) => this.replaceCasesIcon(image))
 
         document.querySelectorAll(MASK_SELECTOR).forEach((mask) => {
             let svg = mask.querySelector('svg')
@@ -31,6 +34,22 @@ export class ScrollArrow extends Module {
         })
     }
 
+    replaceCasesIcon(image) {
+        let icon = document.createElement('span')
+        icon.className = `${image.className} scroll-to-icon`
+        icon.style.borderColor = CASES_ICON_COLOR
+        icon.style.color = CASES_ICON_COLOR
+        icon.style.display = 'grid'
+        icon.style.placeItems = 'center'
+        icon.style.flexShrink = '0'
+        icon.setAttribute('aria-hidden', 'true')
+        icon.innerHTML = `<span class="arrow-scroll-icon-mask"><svg width="100%" height="100%" viewBox="0 0 6 6" fill="currentColor" aria-hidden="true">
+            <path d="M0 3.49h1.38L3.39 5.4h-.78l2.01-1.91H6L3.32 6h-.64zM2.48 0h1.04v5.57H2.48z"/>
+        </svg></span>`
+        image.replaceWith(icon)
+        return { image, icon }
+    }
+
     //Cleanup — put the original svg back, drop the track
 
     destroy() {
@@ -40,6 +59,8 @@ export class ScrollArrow extends Module {
             track.remove()
         })
         this.tracks = []
+        this.casesIcons?.forEach(({ image, icon }) => icon.replaceWith(image))
+        this.casesIcons = []
         super.destroy()
     }
 }

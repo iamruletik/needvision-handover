@@ -1,5 +1,6 @@
 import { gsap, Observer } from '../core/gsap'
 import { Module } from '../core/Module'
+import { MENU_OPEN_EVENT, MENU_CLOSED_EVENT } from './HeaderCompact'
 
 //Infinite photo gallery — every [data-gallery="root"] stage on any page gets its own instance
 //(case pages, the home team slider). The stage is the "infinite-slider" Webflow component;
@@ -690,21 +691,43 @@ class GalleryStage extends Module {
         `
         //Centred by GSAP, followed on x / y — transforms only, no layout per move
         gsap.set(cursor, { xPercent: -50, yPercent: -50, opacity: 0 })
-        this.track.style.cursor = 'none'
+        this.originalTrackCursor = this.track.style.cursor
 
         const moveX = gsap.quickTo(cursor, 'x', { duration: CURSOR_FOLLOW_DURATION, ease: 'power3.out' })
         const moveY = gsap.quickTo(cursor, 'y', { duration: CURSOR_FOLLOW_DURATION, ease: 'power3.out' })
 
-        this.listen(this.track, 'mouseenter', () => {
-            gsap.to(cursor, { opacity: 1, duration: CURSOR_FADE_DURATION })
+        let isMenuOpen = false
+        let isCursorVisible = false
+        let pointer = null
+        let hideCursor = (immediate = false) => {
+            if (!isCursorVisible && !immediate) return
+            isCursorVisible = false
+            this.track.style.cursor = this.originalTrackCursor
+            gsap.to(cursor, { opacity: 0, duration: immediate ? 0 : CURSOR_FADE_DURATION, overwrite: 'auto' })
+        }
+        this.listen(document, MENU_OPEN_EVENT, () => {
+            isMenuOpen = true
+            hideCursor(true)
         })
-        this.listen(this.track, 'mouseleave', () => {
-            gsap.to(cursor, { opacity: 0, duration: CURSOR_FADE_DURATION })
-        })
-        this.listen(this.track, 'mousemove', (event) => {
+        this.listen(document, MENU_CLOSED_EVENT, () => { isMenuOpen = false })
+        this.listen(window, 'scroll', () => {
+            if (!isCursorVisible || !pointer) return
+            let hovered = document.elementFromPoint(pointer.x, pointer.y)
+            if (!this.track.contains(hovered)) hideCursor(true)
+        }, { passive: true })
+        this.listen(this.track, 'mouseleave', () => hideCursor())
+        let followPointer = (event) => {
+            if (isMenuOpen) return
+            pointer = { x: event.clientX, y: event.clientY }
             moveX(event.clientX)
             moveY(event.clientY)
-        })
+            if (isCursorVisible) return
+            isCursorVisible = true
+            this.track.style.cursor = 'none'
+            gsap.to(cursor, { opacity: 1, duration: CURSOR_FADE_DURATION, overwrite: 'auto' })
+        }
+        this.listen(this.track, 'mouseenter', followPointer)
+        this.listen(this.track, 'mousemove', followPointer)
     }
 
     destroy() {
@@ -718,6 +741,7 @@ class GalleryStage extends Module {
     //Back where Webflow had it; the old sibling may be gone, then it goes last
     restoreCursor() {
         if (!this.cursor || !this.cursorHome) return
+        this.track.style.cursor = this.originalTrackCursor
         gsap.killTweensOf(this.cursor)
         let { parent, nextSibling } = this.cursorHome
         try {

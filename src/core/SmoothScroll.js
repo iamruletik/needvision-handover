@@ -1,5 +1,6 @@
 import Lenis from 'lenis'
 import { ScrollTrigger } from './gsap'
+import { CONTACT_TEXTAREA_SELECTOR } from '../modules/ContactTextareaScrollbar'
 
 //Scroll feel — values user-tested on the previous site
 const SCROLL_DURATION = 2.5
@@ -22,6 +23,7 @@ export class SmoothScroll {
             easing: expoOut,
             wheelMultiplier: WHEEL_MULTIPLIER,
             syncTouch: false,
+            prevent: (element) => element.matches(CONTACT_TEXTAREA_SELECTOR) && element.scrollHeight > element.clientHeight,
         })
 
         //Without this scrub animations lag one frame behind the scroll position

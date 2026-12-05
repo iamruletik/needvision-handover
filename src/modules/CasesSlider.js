@@ -1,5 +1,5 @@
 import barba from '@barba/core'
-import { gsap, Observer } from '../core/gsap'
+import { gsap } from '../core/gsap'
 import { Module } from '../core/Module'
 import { EyeIdle } from './EyeIdle'
 import { SplitBlurReveal } from './SplitBlurReveal'
@@ -8,16 +8,13 @@ import { CasesIntro } from './CasesIntro'
 //Cases carousel on the home page. The line of cards (.case_cards-line) moves,
 //the single tag above it (.case_tag-text) stays and swaps its text from the active card's
 //hidden .case_tag-text-base — lines leave upward, the new ones rise in (SplitBlurReveal).
-//Drag on the overlay zone steps one slide per gesture; dots, card clicks and a custom
+//Drag follows the pointer and settles on release; dots, card clicks and a custom
 //cursor over the click zone. The section's scroll-in intro lives in CasesIntro.
 
-//Step = card content width (24vw) + line gap (1vw)
-const SLIDE_STEP_VW = 25
-//≤991 the card is calc() wide in Webflow and GSAP can't tween to calc() — the step is measured
-const MEASURED_STEP_MEDIA = '(max-width: 991px)'
 //Read by main.css "Cases Container" to place .case_slider-tag above the cards
 const CARDS_SPACE_PROPERTY = '--cases-cards-space'
-const TRACK_DURATION = 0.8
+const TRACK_DURATION = 0.55
+const TRAILING_COPIES = 2
 const CONTENT_DURATION = 0.4
 const HOVER_DURATION = 0.4
 const BACKGROUND_DURATION = 0.8
@@ -26,7 +23,6 @@ const DOT_DURATION = 0.4
 //on an idle card the click falls through to the card and selects it
 const ACTIVE_CARD_CLASS = 'is-case-active'
 const DRAG_MINIMUM = 10
-const DRAG_TOLERANCE = 20
 
 //Eye Cursor — snaps to the pointer on enter (no glide from where it left) and pops in
 const CURSOR_POP_FROM_SCALE = 0.3
@@ -49,7 +45,10 @@ export class CasesSlider extends Module {
 
         this.totalSlides = this.slides.length
         this.activeIndex = 0
-        this.measuredStepMedia = window.matchMedia(MEASURED_STEP_MEDIA)
+        this.trackPosition = { index: 0 }
+        this.cardsByIndex = this.slides.map((slide) => [slide])
+        this.loopCopies = []
+        this.hasWrappedTrack = false
 
         this.syncDotCount()
         this.dots = [...document.querySelectorAll('.cases_slider-dot')]
@@ -61,7 +60,8 @@ export class CasesSlider extends Module {
         this.tagReveal = this.tagText ? new SplitBlurReveal(this.tagText, { trigger: 'manual' }).mount() : null
         this.tagTargetText = null
         this.tagSwapId = 0
-        this.intro = new CasesIntro(this.slides, this.tagReveal).mount()
+        if (this.totalSlides > 1) this.buildLoop()
+        this.intro = new CasesIntro([...this.slides, ...this.loopCopies], this.tagReveal).mount()
 
         gsap.set(this.backgroundImages, { opacity: 0 })
 
@@ -74,10 +74,7 @@ export class CasesSlider extends Module {
 
         this.update(0)
 
-        //Rotation / resize — keeps the active card in place at the new card width
-        this.observe(new ResizeObserver(() => {
-            gsap.set(this.cardsLine, { x: this.lineOffset(this.activeIndex), overwrite: 'auto' })
-        })).observe(this.cardsLine)
+        this.observe(new ResizeObserver(() => this.measureTrack())).observe(this.slides[0])
 
         this.bindCardsSpace()
     }
@@ -213,8 +210,7 @@ export class CasesSlider extends Module {
         }
     }
 
-    //Drag — one step per gesture. Observer fires onLeft/onRight every TOLERANCE px,
-    //without the flag one long swipe jumps to the first/last slide.
+    //Drag
 
     bindDrag() {
         let dragZone = document.querySelector('.case-drag-zone')
@@ -224,9 +220,13 @@ export class CasesSlider extends Module {
         dragZone.style.cursor = 'grab'
         dragZone.style.userSelect = 'none'
         dragZone.style.webkitUserSelect = 'none'
+        dragZone.style.touchAction = 'pan-y'
 
-        let didStep = false
         let didDrag = false
+        let pressPosition = 0
+        let pressX = 0
+        let pressY = 0
+        let pointerId = null
 
         //Card links — the browser's native link drag (ghost + URL popover) swallows the pointer
         //stream, so it's cancelled; a drag that ends on a link must not open it either.
@@ -241,41 +241,46 @@ export class CasesSlider extends Module {
             }, { capture: true })
         })
 
-        this.animate(Observer.create({
-            target: dragZone,
-            type: 'touch,pointer',
-            dragMinimum: DRAG_MINIMUM,
-            tolerance: DRAG_TOLERANCE,
-            onPress: () => {
-                dragZone.style.cursor = 'grabbing'
-                didStep = false
-                didDrag = false
-            },
-            onDragStart: () => {
+        this.listen(dragZone, 'pointerdown', (event) => {
+            if (!event.isPrimary || event.button !== 0) return
+            pointerId = event.pointerId
+            didDrag = false
+            pressX = event.clientX
+            pressY = event.clientY
+        })
+        this.listen(document, 'pointermove', (event) => {
+            if (event.pointerId !== pointerId || !this.slideStep) return
+            let distanceX = event.clientX - pressX
+            if (!didDrag) {
+                let distanceY = event.clientY - pressY
+                if (Math.max(Math.abs(distanceX), Math.abs(distanceY)) < DRAG_MINIMUM) return
+                if (Math.abs(distanceY) > Math.abs(distanceX)) {
+                    pointerId = null
+                    return
+                }
                 didDrag = true
-            },
-            onRelease: () => {
-                dragZone.style.cursor = 'grab'
-                didStep = false
-            },
-            onLeft: () => {
-                if (didStep) return
-                didStep = true
-                this.next()
-            },
-            onRight: () => {
-                if (didStep) return
-                didStep = true
-                this.previous()
-            },
-            //Zone covers the cards — find the clicked card through it
-            onClick: (self) => {
-                let clicked = this.cardUnderPointer(self.event, dragZone)
-                if (!clicked) return
-                let index = this.slides.indexOf(clicked)
-                if (index >= 0 && index !== this.activeIndex) this.update(index)
-            },
-        }))
+                dragZone.style.cursor = 'grabbing'
+                this.trackTween?.kill()
+                pressPosition = this.trackPosition.index
+            }
+            let position = pressPosition - distanceX / this.slideStep
+            this.trackPosition.index = this.hasWrappedTrack ? position : Math.max(0, position)
+            this.renderTrack()
+        })
+        let release = (event) => {
+            if (event.pointerId !== pointerId) return
+            pointerId = null
+            dragZone.style.cursor = 'grab'
+            if (didDrag) this.snapTo(Math.round(this.trackPosition.index))
+        }
+        this.listen(document, 'pointerup', release)
+        this.listen(document, 'pointercancel', release)
+        this.listen(dragZone, 'click', (event) => {
+            let clicked = this.cardUnderPointer(event, dragZone)
+            if (!clicked) return
+            let index = this.cardsByIndex.findIndex((cards) => cards.includes(clicked))
+            if (index >= 0) this.select(index)
+        })
     }
 
     cardUnderPointer(event, dragZone) {
@@ -296,14 +301,14 @@ export class CasesSlider extends Module {
     bindDots() {
         this.dots.forEach((dot, index) => {
             this.listen(dot, 'click', () => {
-                if (this.activeIndex !== index) this.update(index)
+                this.select(index)
             })
         })
     }
 
     //Hover on inactive cards only — gray fill, border melts away
     bindCardHovers() {
-        this.slides.forEach((slide, index) => {
+        this.cardsByIndex.forEach((cards, index) => cards.forEach((slide) => {
             let content = slide.querySelector('.case_card-content')
             if (!content) return
 
@@ -327,36 +332,66 @@ export class CasesSlider extends Module {
                     overwrite: 'auto',
                 })
             })
-        })
+        }))
     }
 
     //State
 
-    //offsetLeft — layout position, unaffected by the line's x and the intro's card transforms
-    lineOffset(index) {
-        if (!this.measuredStepMedia.matches) return `-${index * SLIDE_STEP_VW}vw`
-        let step = (this.slides[1]?.offsetLeft ?? 0) - this.slides[0].offsetLeft
-        return -index * step
+    buildLoop() {
+        let copyCards = () => this.slides.map((slide, index) => {
+            let copy = slide.cloneNode(true)
+            copy.removeAttribute('id')
+            copy.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'))
+            copy.setAttribute('aria-hidden', 'true')
+            copy.querySelectorAll('a, button, [tabindex]').forEach((element) => { element.tabIndex = -1 })
+            this.cardsByIndex[index].push(copy)
+            this.loopCopies.push(copy)
+            return copy
+        })
+        this.leadingCards = copyCards()
+        this.leadingCards.forEach((card) => { card.style.visibility = 'hidden' })
+        this.cardsLine.prepend(...this.leadingCards)
+        for (let copyIndex = 0; copyIndex < TRAILING_COPIES; copyIndex++) this.cardsLine.append(...copyCards())
+        this.measureTrack()
     }
 
-    next() {
-        if (this.activeIndex < this.totalSlides - 1) this.update(this.activeIndex + 1)
+    measureTrack() {
+        if (!this.leadingCards?.length) return
+        this.loopWidth = this.slides[0].offsetLeft - this.leadingCards[0].offsetLeft
+        this.slideStep = this.loopWidth / this.totalSlides
+        this.renderTrack()
     }
 
-    previous() {
-        if (this.activeIndex > 0) this.update(this.activeIndex - 1)
+    renderTrack() {
+        if (!this.hasWrappedTrack && this.trackPosition.index >= this.totalSlides - 1) {
+            this.hasWrappedTrack = true
+            this.leadingCards.forEach((card) => card.style.removeProperty('visibility'))
+        }
+        let wrappedIndex = gsap.utils.wrap(-1, this.totalSlides - 1, this.trackPosition.index)
+        gsap.set(this.cardsLine, { x: -this.loopWidth - wrappedIndex * this.slideStep })
+    }
+
+    select(index) {
+        let currentPosition = this.trackPosition.index
+        let nearestCycle = Math.round((currentPosition - index) / this.totalSlides)
+        let position = index + nearestCycle * this.totalSlides
+        this.snapTo(!this.hasWrappedTrack && position < 0 ? index : position)
+    }
+
+    snapTo(position) {
+        this.trackTween?.kill()
+        this.trackTween = gsap.to(this.trackPosition, {
+            index: position,
+            duration: TRACK_DURATION,
+            ease: 'power2.out',
+            onUpdate: () => this.renderTrack(),
+        })
+        let index = gsap.utils.wrap(0, this.totalSlides, position)
+        if (index !== this.activeIndex) this.update(index)
     }
 
     update(index) {
         this.activeIndex = index
-
-        //Move the line, not the track — the tag lives in the wrapper above the line
-        this.animate(gsap.to(this.cardsLine, {
-            x: this.lineOffset(index),
-            duration: TRACK_DURATION,
-            ease: 'power2.inOut',
-            overwrite: 'auto',
-        }))
 
         if (this.fractionText) this.fractionText.textContent = `${index + 1} / ${this.totalSlides}`
 
@@ -380,7 +415,7 @@ export class CasesSlider extends Module {
         })
 
         //Active card sits transparent on the dark bg, idle cards are white plates
-        this.slides.forEach((slide, slideIndex) => {
+        this.cardsByIndex.forEach((cards, slideIndex) => cards.forEach((slide) => {
             let content = slide.querySelector('.case_card-content')
             let logo = slide.querySelector('.case_client-logo')
             let isActive = slideIndex === index
@@ -401,7 +436,7 @@ export class CasesSlider extends Module {
                     overwrite: 'auto',
                 })
             }
-        })
+        }))
 
         this.swapTagText(index)
     }
@@ -431,6 +466,9 @@ export class CasesSlider extends Module {
     //Cleanup — the eye's own timers live outside this module's tracking
 
     destroy() {
+        this.trackTween?.kill()
+        this.loopCopies?.forEach((copy) => copy.remove())
+        if (this.leadingCards?.length) gsap.set(this.cardsLine, { clearProps: 'transform' })
         this.cursorPopTween?.kill()
         this.cursorPopTween = null
         this.eyeIdle?.destroy()

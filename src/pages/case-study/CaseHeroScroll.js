@@ -1,10 +1,7 @@
 import { Module } from '../../core/Module'
 
 //Case hero "scroll to explore" hint (.page_hero-scroll) — click scrolls to just past the hero;
-//hover rolls the arrow down through the circle (main.css "Hero Scroll Arrow").
-//The icon svg holds a <rect> (the circle) and a <path> (the arrow). JS clips the arrow to the
-//rect's shape and puts it in a track with a copy one rect-height above: hovering drops the
-//track by that height — the arrow leaves through the bottom, the copy lands where it was.
+//The arrow loops through a mask sized to its bounds, as on the company page.
 //Page hint only; the next-case stage's copy is decoration.
 
 const ROOT_SELECTOR = '[data-barba="container"] .page_hero-scroll'
@@ -15,8 +12,7 @@ const TRACK_CLASS = 'hero-scroll-arrow__track'
 const CLIP_ID_PREFIX = 'hero-scroll-arrow-clip'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
-//Space between the arrow and its copy, share of the rect's height
-const ROLL_GAP_SHARE = 0.1
+const ROLL_GAP_SHARE = 0.5
 
 let clipIdCounter = 0
 
@@ -55,20 +51,25 @@ export class CaseHeroScroll extends Module {
         let arrow = svg?.querySelector('path')
         if (!rect || !arrow) return
 
-        let rectBox
+        let arrowBounds
         try {
-            rectBox = rect.getBBox()
+            arrowBounds = arrow.getBBox()
         } catch (error) {
-            console.warn('CaseHeroScroll: icon not measurable, no hover roll', error)
+            console.warn('CaseHeroScroll: icon not measurable, no arrow loop', error)
             return
         }
-        let rollDistance = rectBox.height * (1 + ROLL_GAP_SHARE)
+        let rollDistance = arrowBounds.height * (1 + ROLL_GAP_SHARE)
 
         let clipId = `${CLIP_ID_PREFIX}-${++clipIdCounter}`
         let defs = document.createElementNS(SVG_NAMESPACE, 'defs')
         let clipPath = document.createElementNS(SVG_NAMESPACE, 'clipPath')
         clipPath.id = clipId
-        clipPath.appendChild(rect.cloneNode(false))
+        let maskRect = document.createElementNS(SVG_NAMESPACE, 'rect')
+        maskRect.setAttribute('x', arrowBounds.x)
+        maskRect.setAttribute('y', arrowBounds.y)
+        maskRect.setAttribute('width', arrowBounds.width)
+        maskRect.setAttribute('height', arrowBounds.height)
+        clipPath.appendChild(maskRect)
         defs.appendChild(clipPath)
 
         let clipGroup = document.createElementNS(SVG_NAMESPACE, 'g')

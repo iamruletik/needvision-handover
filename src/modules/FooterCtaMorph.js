@@ -167,7 +167,8 @@ export class FooterCtaMorph extends Module {
 
     floatingOffset() {
         let content = this.cta.closest('.floating-button-content')
-        return content ? gsap.getProperty(content, 'y') || 0 : 0
+        let contentOffset = content ? gsap.getProperty(content, 'y') || 0 : 0
+        return contentOffset + Number(gsap.getProperty(this.floating, 'y'))
     }
 
     //Share of [from, to] covered at progress, eased
