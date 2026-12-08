@@ -254,23 +254,48 @@ export class SplitBlurReveal extends Module {
 
     //One external trigger releases every item, cascaded in DOM order
     watchShared(triggerElement) {
+        let reverses = this.options.reverseOnLeaveBack
         this.animate(ScrollTrigger.create({
             trigger: triggerElement,
             start: this.options.start,
-            once: true,
+            once: !reverses,
             onEnter: () => this.items.forEach((item) => {
                 item.delay = item.index * this.options.cascade
                 item.isInView = true
-                this.tryAutoPlay(item)
+                if (reverses && item.tween) {
+                    item.state = STATE_SHOWN
+                    item.tween.play()
+                } else this.tryAutoPlay(item)
             }),
+            onLeaveBack: reverses ? () => this.items.forEach((item) => {
+                item.isInView = false
+                item.tween?.reverse()
+            }) : undefined,
         }))
     }
 
     onSplit(item, split) {
+        let previousTween = this.options.reverseOnLeaveBack ? item.tween : null
+        let previousProgress = previousTween?.progress()
         item.tween?.kill()
         item.units = this.options.by === BY_WORDS ? split.words : split.lines
         styleLineMasks(split.masks, this.options.maskBleed)
         this.options.onSplit?.(item.element, split)
+
+        if (previousTween) {
+            item.state = STATE_HIDDEN
+            this.applyState(item)
+            this.animateIn(item, item.delay)
+            item.tween.progress(previousProgress, true)
+            if (previousTween.reversed()) {
+                if (previousProgress > 0) item.tween.reverse()
+                else {
+                    item.tween.pause(0)
+                    item.state = STATE_HIDDEN
+                }
+            }
+            return
+        }
 
         //Re-split mid-tween lands on where that tween was heading
         this.applyState(item)
@@ -339,6 +364,7 @@ export class SplitBlurReveal extends Module {
                     resolve()
                 },
                 onInterrupt: resolve,
+                onReverseComplete: this.options.reverseOnLeaveBack ? () => { item.state = STATE_HIDDEN } : undefined,
             })
             if (hasUnits) timeline.to(item.units, { yPercent: 0, duration, stagger, ease }, 0)
             if (blur > 0) timeline.to(this.blurTargets(item), { filter: 'blur(0px)', duration, ease }, 0)

@@ -69,6 +69,7 @@ export class HomePage extends Module {
             new SplitBlurReveal('.hero_feature-label', {
                 trigger: HERO_IMAGE_REVEAL.trigger,
                 start: HERO_IMAGE_REVEAL.start,
+                reverseOnLeaveBack: true,
             }),
             //Manifesto — lead text (sticky header) and body paragraph, each on its own scroll trigger.
             //Lead lines are Webflow spans with padding-left indents, one span per line

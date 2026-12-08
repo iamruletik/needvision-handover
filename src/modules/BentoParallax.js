@@ -50,7 +50,7 @@ const CONFIG = {
     ],
 
     enterEase: 'power2.out',
-    exitEase: 'power2.in',
+    exitEase: 'power1.in',
 
     //≤991: the card's travel distances are multiplied by this
     mobileMedia: '(max-width: 991px)',
