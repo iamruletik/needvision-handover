@@ -20,7 +20,7 @@ const CONFIG = {
     //Phase proportions in timeline units (fractions of one scroll distance, not seconds)
     enterDuration: 14,
     holdDuration: 2,
-    exitDuration: 28,
+    exitDuration: 22,
 
     endTrigger: '.section-logo',
     end: 'top top',
@@ -50,7 +50,7 @@ const CONFIG = {
     ],
 
     enterEase: 'power2.out',
-    exitEase: 'power1.in',
+    exitEase: 'power2.in',
 
     //≤991: the card's travel distances are multiplied by this
     mobileMedia: '(max-width: 991px)',

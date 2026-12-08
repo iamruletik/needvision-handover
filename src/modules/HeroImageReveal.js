@@ -14,7 +14,6 @@ const START_WIDTH = '0px'
 const END_WIDTH = '40vw'
 const STACKED_MEDIA = '(max-width: 991px)'
 const STACKED_GUTTER_REM = 1
-const REVEAL_DURATION = 1.4
 const REVEAL_EASE = 'power2.out'
 
 export class HeroImageReveal extends Module {
@@ -32,16 +31,16 @@ export class HeroImageReveal extends Module {
 
         this.animate(gsap.to(this.image, {
             width: () => this.endWidth(),
-            duration: REVEAL_DURATION,
+            duration: HERO_IMAGE_REVEAL.duration,
             ease: REVEAL_EASE,
             scrollTrigger: {
                 trigger: triggerElement,
                 start: HERO_IMAGE_REVEAL.start,
-                toggleActions: 'play none none reverse',
+                end: HERO_IMAGE_REVEAL.end,
+                scrub: true,
                 invalidateOnRefresh: true,
             },
         }))
-
     }
 
     //Helpers

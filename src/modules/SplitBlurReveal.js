@@ -129,6 +129,10 @@ export class SplitBlurReveal extends Module {
     reveal() {
         if (this.isRevealed) return
         this.isRevealed = true
+        if (this.scrubTrigger) {
+            this.scrubItems(this.scrubTrigger.progress)
+            return
+        }
         this.items?.forEach((item) => this.tryAutoPlay(item))
     }
 
@@ -254,46 +258,48 @@ export class SplitBlurReveal extends Module {
 
     //One external trigger releases every item, cascaded in DOM order
     watchShared(triggerElement) {
-        let reverses = this.options.reverseOnLeaveBack
+        if (this.options.scrubEnd) {
+            this.scrubTrigger = this.animate(ScrollTrigger.create({
+                trigger: triggerElement,
+                start: this.options.start,
+                end: this.options.scrubEnd,
+                onUpdate: (trigger) => this.scrubItems(trigger.progress),
+                onRefresh: (trigger) => this.scrubItems(trigger.progress),
+            }))
+            return
+        }
         this.animate(ScrollTrigger.create({
             trigger: triggerElement,
             start: this.options.start,
-            once: !reverses,
+            once: true,
             onEnter: () => this.items.forEach((item) => {
                 item.delay = item.index * this.options.cascade
                 item.isInView = true
-                if (reverses && item.tween) {
-                    item.state = STATE_SHOWN
-                    item.tween.play()
-                } else this.tryAutoPlay(item)
+                this.tryAutoPlay(item)
             }),
-            onLeaveBack: reverses ? () => this.items.forEach((item) => {
-                item.isInView = false
-                item.tween?.reverse()
-            }) : undefined,
         }))
     }
 
+    scrubItems(progress) {
+        if (!this.isRevealed) return
+        let time = progress * this.options.scrubDuration
+        this.items.forEach((item) => {
+            if (!item.tween) this.animateIn(item, item.index * this.options.cascade, true)
+            item.tween.time(Math.max(0, time - item.tween.delay()))
+        })
+    }
+
     onSplit(item, split) {
-        let previousTween = this.options.reverseOnLeaveBack ? item.tween : null
-        let previousProgress = previousTween?.progress()
         item.tween?.kill()
         item.units = this.options.by === BY_WORDS ? split.words : split.lines
         styleLineMasks(split.masks, this.options.maskBleed)
         this.options.onSplit?.(item.element, split)
 
-        if (previousTween) {
+        if (this.options.scrubEnd) {
+            item.tween = null
             item.state = STATE_HIDDEN
             this.applyState(item)
-            this.animateIn(item, item.delay)
-            item.tween.progress(previousProgress, true)
-            if (previousTween.reversed()) {
-                if (previousProgress > 0) item.tween.reverse()
-                else {
-                    item.tween.pause(0)
-                    item.state = STATE_HIDDEN
-                }
-            }
+            if (this.scrubTrigger) this.scrubItems(this.scrubTrigger.progress)
             return
         }
 
@@ -344,7 +350,7 @@ export class SplitBlurReveal extends Module {
         this.animateIn(item, item.delay)
     }
 
-    animateIn(item, extraDelay = 0) {
+    animateIn(item, extraDelay = 0, paused = false) {
         let { duration, stagger, ease, delay, blur } = this.options
         item.tween?.kill()
         item.hasPlayed = true
@@ -357,6 +363,7 @@ export class SplitBlurReveal extends Module {
         return new Promise((resolve) => {
             let timeline = gsap.timeline({
                 delay: delay + extraDelay,
+                paused,
                 //Leftover filter keeps the layer expensive — drop it once done
                 onComplete: () => {
                     gsap.set(this.blurTargets(item), { clearProps: 'filter' })
@@ -364,7 +371,6 @@ export class SplitBlurReveal extends Module {
                     resolve()
                 },
                 onInterrupt: resolve,
-                onReverseComplete: this.options.reverseOnLeaveBack ? () => { item.state = STATE_HIDDEN } : undefined,
             })
             if (hasUnits) timeline.to(item.units, { yPercent: 0, duration, stagger, ease }, 0)
             if (blur > 0) timeline.to(this.blurTargets(item), { filter: 'blur(0px)', duration, ease }, 0)

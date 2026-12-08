@@ -44,11 +44,14 @@ const SEGMENTS = [
 //Share of .hero-image's range at that point of the shader
 const IMAGE_SCENE_PROGRESS = SCENE_VIDEO_START + (SCENE_TRANSITION_END - SCENE_VIDEO_START) * IMAGE_AT_SHADER_PROGRESS
 const IMAGE_RANGE_SHARE = (IMAGE_SCENE_PROGRESS - SEGMENTS[1].from) / (SEGMENTS[1].to - SEGMENTS[1].from)
+const IMAGE_END_SHARE = (SCENE_TRANSITION_END - SEGMENTS[1].from) / (SEGMENTS[1].to - SEGMENTS[1].from)
 
 //ScrollTrigger trigger / start for the hero image reveal — its range is its own height (top top → bottom top)
 export const HERO_IMAGE_REVEAL = {
     trigger: SEGMENTS[1].selector,
     start: (self) => `top+=${(self.trigger?.offsetHeight ?? 0) * IMAGE_RANGE_SHARE} top`,
+    end: (self) => `top+=${(self.trigger?.offsetHeight ?? 0) * IMAGE_END_SHARE} top`,
+    duration: 1.4,
 }
 
 export class SceneScrollTimeline extends Module {
