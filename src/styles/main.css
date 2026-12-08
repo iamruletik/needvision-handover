@@ -476,12 +476,12 @@
 }
 
 
-/* Footer Legal Links — hover dims to half */
-.legal-links-group .generic-link {
+/* Generic Links — hover dims to half */
+.generic-link {
     transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
 }
 @media (hover: hover) {
-    .legal-links-group .generic-link:hover {
+    .generic-link:hover {
         opacity: 0.5;
     }
 }

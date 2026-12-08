@@ -25,7 +25,7 @@ const CONFIG = {
     //Exit lands as the next section reaches the viewport midpoint.
     endTrigger: '.section-logo',
     end: 'top center',
-    exitTailEnd: 'top top',
+    exitTailEnd: 'top 20%',
     exitTailYPercent: -100,
     desktopScrub: 0.5,
 
@@ -169,16 +169,16 @@ export class BentoParallax extends Module {
     }
 
     buildExitTail(trigger) {
-        this.animate(gsap.fromTo(this.cards, { yPercent: 0 }, {
-            yPercent: CONFIG.exitTailYPercent,
-            ease: 'none',
+        const exitTail = this.animate(gsap.timeline({
             scrollTrigger: {
                 trigger,
                 start: CONFIG.end,
                 end: CONFIG.exitTailEnd,
-                scrub: CONFIG.desktopScrub,
+                scrub: true,
             },
         }))
+        exitTail.fromTo(this.cards, { yPercent: 0 }, { yPercent: CONFIG.exitTailYPercent, ease: 'none' })
+        exitTail.set(this.cards, { visibility: 'hidden' })
     }
 
     //Mobile — One Scrub Per Card
