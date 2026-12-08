@@ -95,6 +95,7 @@ export class BentoParallax extends Module {
             end: endTrigger ? `top ${CONFIG.logoEndViewportPercent}%` : 'bottom top',
             scrub: true,
             onRefresh: (trigger) => {
+                exitPhase.invalidate()
                 if (!endTrigger) return
                 let scrollRange = trigger.end - trigger.start
                 let exitScrollDistance = window.innerHeight * (1 - CONFIG.logoEndViewportPercent / 100)
@@ -160,17 +161,31 @@ export class BentoParallax extends Module {
     //Phase 2 — Exit
 
     buildExitPhase(timeline) {
-        let scale = CONFIG.exitDistanceScale
         this.cards.forEach((card) => {
-            let endY = this.scaleDistance(card.getAttribute('data-end-y') || CONFIG.exitY, scale)
             let exitDelay = parseFloat(card.getAttribute('data-exit-delay')) || 0
 
             //Slide fully past the top — no opacity needed
-            timeline.to(card,
-                { y: endY, duration: CONFIG.exitDuration, ease: CONFIG.exitEase, force3D: true },
+            timeline.fromTo(card, { y: 0 }, {
+                y: () => this.exitDistance(card),
+                duration: CONFIG.exitDuration,
+                ease: CONFIG.exitEase,
+                force3D: true,
+                immediateRender: false,
+            },
                 exitDelay
             )
         })
+    }
+
+    exitDistance(card) {
+        let configuredExit = this.scaleDistance(card.getAttribute('data-end-y') || CONFIG.exitY, CONFIG.exitDistanceScale)
+        let configuredPixels = parseFloat(configuredExit) || 0
+        if (gsap.utils.getUnit(configuredExit) === 'vw') configuredPixels *= window.innerWidth / 100
+
+        let stickyTop = parseFloat(getComputedStyle(this.stickySection).top) || 0
+        let currentY = parseFloat(gsap.getProperty(card, 'y', 'px')) || 0
+        let restingBottom = card.getBoundingClientRect().bottom - this.stickySection.getBoundingClientRect().top - currentY + stickyTop
+        return Math.min(configuredPixels, -Math.ceil(restingBottom))
     }
 
     //Mobile — One Scrub Per Card
