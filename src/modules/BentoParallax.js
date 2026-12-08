@@ -1,4 +1,4 @@
-import { gsap } from '../core/gsap'
+import { gsap, ScrollTrigger } from '../core/gsap'
 import { Module } from '../core/Module'
 
 //Bento cards parallax through .parallax-sticky:
@@ -23,8 +23,7 @@ const CONFIG = {
     exitDuration: 11,
 
     endTrigger: '.section-logo',
-    end: 'top top',
-    desktopScrub: 0.5,
+    logoEndViewportPercent: 20,
 
     exitY: '-83.33vw',
     exitDistanceScale: 1,
@@ -72,35 +71,47 @@ export class BentoParallax extends Module {
             return
         }
 
-        //scrub 0.5 for stability, invalidateOnRefresh false — refresh recalcs
-        //fromTo start values and opacity blinks
         let endTrigger = document.querySelector(CONFIG.endTrigger)
-        this.timeline = this.animate(gsap.timeline({
-            scrollTrigger: {
-                trigger: this.stickySection,
-                start: 'top bottom',
-                //No next section: the old end, sticky's bottom past the viewport top
-                endTrigger: endTrigger ?? this.stickySection,
-                end: endTrigger ? CONFIG.end : 'bottom top',
-                scrub: CONFIG.desktopScrub,
-                invalidateOnRefresh: false,
-            },
-        }))
+        this.timeline = this.animate(gsap.timeline({ paused: true }))
+        const enterPhase = gsap.timeline({ parent: this.timeline })
+        const exitPhase = gsap.timeline({ parent: this.timeline })
 
         let staggerTail = CONFIG.scatterEnabled ? CONFIG.enterStaggerSpread : 0
         let scatterHold = CONFIG.scatterEnabled ? CONFIG.scatterHold : 0
-        this.enterSpan = scatterHold + CONFIG.enterDuration + staggerTail
-        this.holdStart = this.enterSpan
-        this.exitStart = this.holdStart + CONFIG.holdDuration
+        let holdStart = scatterHold + CONFIG.enterDuration + staggerTail
+        this.buildEnterPhase(enterPhase, scatterHold)
+        enterPhase.to({}, { duration: CONFIG.holdDuration }, holdStart)
+        this.buildExitPhase(exitPhase)
 
-        this.buildEnterPhase(scatterHold)
-        this.timeline.to({}, { duration: CONFIG.holdDuration }, this.holdStart)
-        this.buildExitPhase()
+        let enterDuration = enterPhase.totalDuration()
+        let exitDuration = exitPhase.totalDuration()
+        let duration = enterDuration + exitDuration
+        this.timeline.add(enterPhase, 0).add(exitPhase, enterDuration)
+        this.animate(ScrollTrigger.create({
+            animation: this.timeline,
+            trigger: this.stickySection,
+            start: 'top bottom',
+            endTrigger: endTrigger ?? this.stickySection,
+            end: endTrigger ? `top ${CONFIG.logoEndViewportPercent}%` : 'bottom top',
+            scrub: true,
+            onRefresh: (trigger) => {
+                if (!endTrigger) return
+                let scrollRange = trigger.end - trigger.start
+                let exitScrollDistance = window.innerHeight * (1 - CONFIG.logoEndViewportPercent / 100)
+                if (scrollRange <= exitScrollDistance) return
+
+                let exitShare = exitScrollDistance / scrollRange
+                let exitStart = duration * (1 - exitShare)
+                enterPhase.timeScale(enterDuration / exitStart)
+                exitPhase.timeScale(exitDuration / (duration * exitShare))
+                exitPhase.startTime(exitStart)
+            },
+        }))
     }
 
     //Phase 1 — Scattered Entry
 
-    buildEnterPhase(scatterHold) {
+    buildEnterPhase(timeline, scatterHold) {
         this.cards.forEach((card, index) => {
             let pattern = CONFIG.scatterEnabled
                 ? CONFIG.scatterPattern[index % CONFIG.scatterPattern.length]
@@ -120,7 +131,7 @@ export class BentoParallax extends Module {
             let cardStart = stagger + enterDelay
 
             //Assembly starts after scatterHold — card stands visible in scatter first
-            this.timeline.fromTo(card,
+            timeline.fromTo(card,
                 { y: startY, x: startX, rotation: startRotation },
                 {
                     y: 0,
@@ -134,7 +145,7 @@ export class BentoParallax extends Module {
             )
 
             //Fade-in runs immediately — card appears in scatter, then rides opaque
-            this.timeline.fromTo(card,
+            timeline.fromTo(card,
                 { opacity: 0 },
                 {
                     opacity: 1,
@@ -148,16 +159,16 @@ export class BentoParallax extends Module {
 
     //Phase 2 — Exit
 
-    buildExitPhase() {
+    buildExitPhase(timeline) {
         let scale = CONFIG.exitDistanceScale
         this.cards.forEach((card) => {
             let endY = this.scaleDistance(card.getAttribute('data-end-y') || CONFIG.exitY, scale)
             let exitDelay = parseFloat(card.getAttribute('data-exit-delay')) || 0
 
             //Slide fully past the top — no opacity needed
-            this.timeline.to(card,
+            timeline.to(card,
                 { y: endY, duration: CONFIG.exitDuration, ease: CONFIG.exitEase, force3D: true },
-                this.exitStart + exitDelay
+                exitDelay
             )
         })
     }
