@@ -22,17 +22,12 @@ const CONFIG = {
     holdDuration: 2,
     exitDuration: 28,
 
-    //Exit lands as the next section reaches the viewport midpoint.
     endTrigger: '.section-logo',
-    end: 'top center',
-    exitTailEnd: 'top 20%',
-    exitTailYPercent: -100,
+    end: 'top top',
     desktopScrub: 0.5,
 
     exitY: '-83.33vw',
-    //Every exit distance (exitY or data-end-y) × this — same scroll,
-    //shorter travel, slower exit: cards still up as the next section slides over them
-    exitDistanceScale: 0.5,
+    exitDistanceScale: 1,
 
     //Fraction of enterDuration spent fading in — card rides opaque after
     enterFadeRatio: 0.35,
@@ -101,7 +96,6 @@ export class BentoParallax extends Module {
         this.buildEnterPhase(scatterHold)
         this.timeline.to({}, { duration: CONFIG.holdDuration }, this.holdStart)
         this.buildExitPhase()
-        if (endTrigger) this.buildExitTail(endTrigger)
     }
 
     //Phase 1 — Scattered Entry
@@ -165,22 +159,6 @@ export class BentoParallax extends Module {
                 { y: endY, duration: CONFIG.exitDuration, ease: CONFIG.exitEase, force3D: true },
                 this.exitStart + exitDelay
             )
-        })
-    }
-
-    buildExitTail(trigger) {
-        const exitTail = this.animate(gsap.timeline({
-            scrollTrigger: {
-                trigger,
-                start: CONFIG.end,
-                end: CONFIG.exitTailEnd,
-                scrub: true,
-                invalidateOnRefresh: true,
-            },
-        }))
-        exitTail.fromTo(this.cards, { yPercent: 0 }, {
-            yPercent: (_, card) => CONFIG.exitTailYPercent * Math.max(1, window.innerHeight / (card.offsetHeight || window.innerHeight)),
-            ease: 'none',
         })
     }
 

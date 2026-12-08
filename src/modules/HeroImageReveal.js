@@ -1,4 +1,4 @@
-import { gsap, ScrollTrigger } from '../core/gsap'
+import { gsap } from '../core/gsap'
 import { Module } from '../core/Module'
 import { HERO_IMAGE_REVEAL } from '../pages/home/SceneScrollTimeline'
 
@@ -16,7 +16,6 @@ const STACKED_MEDIA = '(max-width: 991px)'
 const STACKED_GUTTER_REM = 1
 const REVEAL_DURATION = 1.4
 const REVEAL_EASE = 'power2.out'
-const REVERSE_LEAD_VIEWPORT_SHARE = 0.25
 
 export class HeroImageReveal extends Module {
 
@@ -31,25 +30,18 @@ export class HeroImageReveal extends Module {
 
         gsap.set(this.image, { width: START_WIDTH, overflow: 'hidden' })
 
-        let reveal = this.animate(gsap.to(this.image, {
+        this.animate(gsap.to(this.image, {
             width: () => this.endWidth(),
             duration: REVEAL_DURATION,
             ease: REVEAL_EASE,
             scrollTrigger: {
                 trigger: triggerElement,
                 start: HERO_IMAGE_REVEAL.start,
-                toggleActions: 'play none none none',
-                onLeaveBack: (trigger) => trigger.animation.pause(0),
+                toggleActions: 'play none none reverse',
                 invalidateOnRefresh: true,
             },
         }))
 
-        this.animate(ScrollTrigger.create({
-            trigger: triggerElement,
-            start: () => reveal.scrollTrigger.start + window.innerHeight * REVERSE_LEAD_VIEWPORT_SHARE,
-            onLeaveBack: () => reveal.reverse(),
-            onEnter: () => reveal.play(),
-        }))
     }
 
     //Helpers
