@@ -175,10 +175,13 @@ export class BentoParallax extends Module {
                 start: CONFIG.end,
                 end: CONFIG.exitTailEnd,
                 scrub: true,
+                invalidateOnRefresh: true,
             },
         }))
-        exitTail.fromTo(this.cards, { yPercent: 0 }, { yPercent: CONFIG.exitTailYPercent, ease: 'none' })
-        exitTail.set(this.cards, { visibility: 'hidden' })
+        exitTail.fromTo(this.cards, { yPercent: 0 }, {
+            yPercent: (_, card) => CONFIG.exitTailYPercent * Math.max(1, window.innerHeight / (card.offsetHeight || window.innerHeight)),
+            ease: 'none',
+        })
     }
 
     //Mobile — One Scrub Per Card
