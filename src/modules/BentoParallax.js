@@ -20,7 +20,7 @@ const CONFIG = {
     //Phase proportions in timeline units (fractions of one scroll distance, not seconds)
     enterDuration: 14,
     holdDuration: 2,
-    exitDuration: 22,
+    exitDuration: 11,
 
     endTrigger: '.section-logo',
     end: 'top top',
